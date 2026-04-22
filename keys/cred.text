@@ -1,0 +1,6 @@
+key.properties creds
+
+storePassword=willcartfooduser
+keyPassword=willcartfooduser
+keyAlias=willcartfooduser
+storeFile=../../keys/willcartfooduser.jks

@@ -1,0 +1,105 @@
+{
+  "project_info": {
+    "project_number": "168441513133",
+    "project_id": "willcartfood-ac22f",
+    "storage_bucket": "willcartfood-ac22f.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:168441513133:android:97812f01c7c7cc1c113224",
+        "android_client_info": {
+          "package_name": "com.willcart.deliveryboy"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "168441513133-lkk873vpt5gom81q6mor7lplalbm0bo1.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDyGakXSLmJWYKQla5LUKzjmPeaddVDOho"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "168441513133-lkk873vpt5gom81q6mor7lplalbm0bo1.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:168441513133:android:76dfcc05a465e891113224",
+        "android_client_info": {
+          "package_name": "com.willcartfood"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "168441513133-jo5t4derqta22vqsunle1uev6nbcdlg0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.willcartfood",
+            "certificate_hash": "9831d89a98d639b8e0aaa7b981ea7aac1f7e4577"
+          }
+        },
+        {
+          "client_id": "168441513133-lkk873vpt5gom81q6mor7lplalbm0bo1.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDyGakXSLmJWYKQla5LUKzjmPeaddVDOho"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "168441513133-lkk873vpt5gom81q6mor7lplalbm0bo1.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:168441513133:android:271e6cb451c0999e113224",
+        "android_client_info": {
+          "package_name": "com.willcartrestaurant.partner"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "168441513133-lkk873vpt5gom81q6mor7lplalbm0bo1.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDyGakXSLmJWYKQla5LUKzjmPeaddVDOho"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "168441513133-lkk873vpt5gom81q6mor7lplalbm0bo1.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

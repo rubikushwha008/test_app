@@ -1,0 +1,1074 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:info_popup/info_popup.dart';
+import 'package:willcartfood/location/logic/add_delete_address/cubit/add_delete_address_cubit.dart';
+import 'package:willcartfood/location/logic/asset_marker_creator/asset_marker_creator_cubit.dart';
+import 'package:willcartfood/location/logic/current_location_lat_long/current_location_lat_long_cubit.dart';
+import 'package:willcartfood/location/logic/current_location_lat_long/current_locatton_lat_long_state.dart';
+import 'package:willcartfood/location/models/location_address_with_latlong.dart';
+import 'package:willcartfood/location/repository/location_repository.dart';
+import 'package:willcartfood/location/screens/search_placess_screen.dart';
+import 'package:willcartfood/location/widgets/address_type_buttons.dart';
+import 'package:willcartfood/main_home/food_module/get_cart/cart_hold_values.dart';
+import 'package:willcartfood/utility/constant/application_colours.dart';
+import 'package:willcartfood/utility/constant/assets_images.dart';
+import 'package:willcartfood/widgets/common_text_widget.dart';
+import 'package:willcartfood/widgets/custom_sized_box.dart';
+import 'package:willcartfood/widgets/default_location.dart';
+import 'package:willcartfood/widgets/text_field_validator.dart';
+import 'package:willcartfood/widgets/theme_elevated_button.dart';
+import 'package:willcartfood/widgets/theme_text_field.dart';
+
+import '../../main_home/accounts/logic/cubit/featch_profile_data_cubit.dart';
+import '../../main_home/food_module/get_cart/get_cart_test/logic/get_cart_test/get_cart_test_cubit.dart';
+import '../../widgets/theme_spinner.dart';
+
+class SearchAddAddressScreen extends StatefulWidget {
+  final String? address;
+  final double? latitude;
+  final double? longitude;
+  final String? addressType;
+  final String? doorNo;
+  final String? landmark;
+  final String? howToReach;
+  final String? personNumber;
+  final String? personName;
+  final String? other;
+
+  final bool? isEdit;
+
+  final String? fromCart;
+
+  final String? id;
+
+  const SearchAddAddressScreen({
+    super.key,
+    this.address,
+    this.latitude,
+    this.longitude,
+    this.addressType,
+    this.doorNo,
+    this.landmark,
+    this.howToReach,
+    this.personNumber,
+    this.personName,
+    this.other,
+    this.isEdit,
+    this.fromCart,
+    this.id,
+  });
+  static const routeName = 'aada_ddress_maps';
+
+  @override
+  State<SearchAddAddressScreen> createState() => _SearchAddAddressScreenState();
+}
+
+class _SearchAddAddressScreenState extends State<SearchAddAddressScreen> {
+  LatLng googleMapLocation = defaultLocation;
+
+  final assetMarkerCreatorCubit = AssetMarkerCreatorCubit();
+  LocationAddressWithLatLngNew? userSelectedLocation;
+
+  TextEditingController locationController = TextEditingController();
+  TextEditingController houseNumberController = TextEditingController();
+  TextEditingController landMarkController = TextEditingController();
+  TextEditingController howToReachController = TextEditingController();
+  TextEditingController personNumberController = TextEditingController();
+  TextEditingController personNameController = TextEditingController();
+  TextEditingController otherController = TextEditingController();
+
+  GlobalKey<FormState> formkey = GlobalKey<FormState>();
+
+  late CurrentLocationServiceCubit locationServiceControllerCubit =
+      CurrentLocationServiceCubit();
+  dynamic cameraLat;
+  dynamic cameralng;
+  GoogleMapController? mapController;
+
+  //This is to check whether the address is available or not. If the address is not there
+  //show the static zoom on the map.
+  bool isServerAddressAvailable = false;
+  bool fromSearch = false;
+  //bool _shouldUpdateAddress = false;
+
+  // Future<void> _setLocationTap(
+  //     LocationAddressWithLatLngNew locationAddressWithLatLng) async {
+  //   userSelectedLocation = locationAddressWithLatLng;
+  //   _setGoogleMapLocation(
+  //     latitude: userSelectedLocation!.latitude,
+  //     longitude: userSelectedLocation!.longitude,
+  //   );
+  //   //create marker
+  //   await assetMarkerCreatorCubit.createAssetMarker(
+  //     selectedLocation: LatLng(
+  //       userSelectedLocation!.latitude,
+  //       userSelectedLocation!.longitude,
+  //     ),
+  //     assetImageMapMarker: PNGAssetsImages.mapMarker,
+  //   );
+  // }
+
+  // Future<void> _setLocation() async {
+  //   // final currentLocation = context.read<LocationLatCubit>().getLocation();
+
+  //   setState(() {
+  //     googleMapLocation = LatLng(17.728710, 83.304090);
+  //   });
+  //   // Create marker if needed
+  //   await assetMarkerCreatorCubit.createAssetMarker(
+  //     selectedLocation: googleMapLocation,
+  //     assetImageMapMarker: 'assets/images/otheraddress.png',
+  //   );
+  // }
+
+  void _setLocation(LocationAddressWithLatLngNew locationAddressWithLatLng) {
+    userSelectedLocation = locationAddressWithLatLng;
+    _updateLocation(LatLng(
+      locationAddressWithLatLng.latitude,
+      locationAddressWithLatLng.longitude,
+    ));
+  }
+
+  void _updateLocation(LatLng latLng) {
+    _setGoogleMapLocation(
+      latitude: latLng.latitude,
+      longitude: latLng.longitude,
+    );
+    //create marker
+    assetMarkerCreatorCubit.createAssetMarker(
+      selectedLocation: latLng,
+      assetImageMapMarker: PNGAssetsImages.mapMarker,
+    );
+  }
+
+  void _setGoogleMapLocation({
+    required double latitude,
+    required double longitude,
+  }) {
+    googleMapLocation = LatLng(latitude, longitude);
+
+    print("By search");
+    print(googleMapLocation);
+  }
+
+  bool isLoad = false;
+
+  void _featchCurrentLocation() async {
+    if (mounted) {
+      setState(() {
+        isLoad = true;
+      });
+    }
+
+    final location =
+        await LocationServiceRepository().fetchAddressByGPSPosition();
+    _updateLocation(LatLng(location.latitude, location.longitude));
+    locationController.text = location.address;
+    if (mounted) {
+      setState(() {
+        isLoad = false;
+      });
+    }
+  }
+
+  void _updateLocationTap(LatLng latLng) async {
+    print("I am heree");
+    _setGoogleMapLocation(
+      latitude: latLng.latitude,
+      longitude: latLng.longitude,
+    );
+
+    try {
+      if (mounted) {
+        setState(() {
+          isLoad = true;
+        });
+      }
+      googleMapLocation = LatLng(latLng.latitude, latLng.longitude);
+      final location = await LocationServiceRepository().addressfromPosition(
+          latitude: latLng.latitude, longitude: latLng.longitude);
+      if (fromSearch == false) {
+        locationController.text = location.address;
+      }
+
+      // mapController?.animateCamera(CameraUpdate.newCameraPosition(
+      //     CameraPosition(target: googleMapLocation, zoom: 12)));
+
+      // Update the address text field with the new location
+      //create marker
+      assetMarkerCreatorCubit.createAssetMarker(
+        selectedLocation: latLng,
+        assetImageMapMarker: PNGAssetsImages.mapMarker,
+      );
+      if (mounted) {
+        setState(() {
+          isLoad = false;
+          fromSearch = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          isLoad = false;
+          fromSearch = false;
+        });
+      }
+      return;
+    }
+  }
+
+  bool willPopScope(bool allowPop) {
+    return allowPop;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+
+    //location model
+    // Unused variable removed
+
+    //If the address is not available on the profile setting then, fetch the address using the GPS
+    //emitting default feedRadius data
+    // Set initial values based on provided data or default location
+    // Access the arguments passed from the previous screen
+
+    context.read<AddDeleteAddressCubit>().setSelectedType('Home');
+    context.read<AddDeleteAddressCubit>().setAddressSet(false);
+    if (widget.isEdit != true) {
+      getProfile();
+    }
+
+    if (widget.latitude != null && widget.longitude != null) {
+      context
+          .read<AddDeleteAddressCubit>()
+          .setSelectedType(widget.addressType.toString());
+      houseNumberController.text = widget.doorNo.toString();
+      landMarkController.text = widget.landmark.toString();
+      howToReachController.text = widget.howToReach!;
+      personNameController.text = widget.personName!;
+      personNumberController.text = widget.personNumber!;
+      otherController.text = widget.other!;
+
+      context
+          .read<AddDeleteAddressCubit>()
+          .setAddressSet(widget.isEdit == true ? true : false);
+      googleMapLocation = LatLng(widget.latitude!, widget.longitude!);
+      locationController.text = widget.address ?? '';
+      assetMarkerCreatorCubit.createAssetMarker(
+        selectedLocation: googleMapLocation,
+        assetImageMapMarker: PNGAssetsImages.mapMarker,
+      );
+    } else {
+      // Set default location if initial latitude and longitude are not provided
+      googleMapLocation = defaultLocation;
+      _featchCurrentLocation();
+    }
+  }
+
+  getProfile() async {
+    final profileDataCubit = context.read<FeatchProfileDataCubit>();
+    await profileDataCubit.featchProfileDataNew();
+    final profileData = profileDataCubit.state;
+    final model = profileData.profileDataModel;
+    if (model != null) {
+      setState(() {
+        personNameController.text = model.customerName ?? '';
+        personNumberController.text = model.mobile ?? '';
+      });
+    }
+  }
+
+  // void _updateLocationTap(LatLng latLng) async {
+  //   _setGoogleMapLocation(
+  //     latitude: latLng.latitude,
+  //     longitude: latLng.longitude,
+  //   );
+
+  //   try {
+  //     List<Placemark> placemarks = await placemarkFromCoordinates(
+  //       latLng.latitude,
+  //       latLng.longitude,
+  //     );
+
+  //     if (placemarks.isNotEmpty) {
+  //       String address = placemarks[0].name ?? '';
+  //       _updateAddress(address);
+  //     }
+  //   } catch (e) {
+  //     print('Error fetching address: $e');
+  //     _updateAddress("Lat: ${latLng.latitude}, Lng: ${latLng.longitude}");
+  //   }
+
+  //   // Create marker
+  //   assetMarkerCreatorCubit.createAssetMarker(
+  //     selectedLocation: latLng,
+  //     assetImageMapMarker: PNGAssetsImages.mapMarker,
+  //   );
+  // }
+
+  // void _updateAddress(String newAddress) {
+  //   setState(() {
+  //     locationController.text = newAddress;
+  //   });
+  // }
+
+  @override
+  void dispose() {
+    super.dispose();
+    locationController.dispose();
+    houseNumberController.dispose();
+    landMarkController.dispose();
+    howToReachController.dispose();
+    personNameController.dispose();
+    personNumberController.dispose();
+    otherController.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocConsumer<CurrentLocationServiceCubit,
+        CurrentLocationServiceState>(
+      listener: (context, locationServiceState) {},
+      builder: (context, locationServiceState) {
+        return Scaffold(
+          backgroundColor: ApplicationColours.whiteColor,
+          resizeToAvoidBottomInset: true,
+          appBar: AppBar(
+              backgroundColor: ApplicationColours.whiteColor,
+              elevation: 0,
+              leading: Padding(
+                padding:
+                    const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                child: InkWell(
+                  onTap: () {
+                    if (isLoad || locationServiceState == LocationLoading()) {
+                    } else {
+                      Navigator.pop(context);
+                    }
+                  },
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xffECECEC),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Icon(
+                      Icons.chevron_left,
+                      color: ApplicationColours.blackColor,
+                    ),
+                  ),
+                ),
+              ),
+              titleSpacing: 0,
+              title: const CommonProximaNovaTextWidget(
+                text: 'Add New Address',
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+              )),
+          body: Column(
+            children: [
+              StatefulBuilder(builder: (context, searchBoxState) {
+                return Padding(
+                  padding: const EdgeInsets.only(left: 10, right: 5),
+                  child: ThemeTextFormField(
+                    readOnly: true,
+                    controller: locationController,
+                    keyboardType: TextInputType.text,
+                    fillColor: const Color.fromRGBO(249, 249, 249, 1),
+                    hint: locationServiceState == LocationLoading()
+                        ? "Fetching location..."
+                        : "Search here",
+                    hintStyle: const TextStyle(fontSize: 15),
+                    prefixIcon: const Icon(
+                      Icons.search,
+                      color: Color.fromRGBO(193, 193, 194, 1),
+                    ),
+                    onTap: locationServiceState == LocationLoading()
+                        ? null
+                        : () async {
+                            await Navigator.of(context)
+                                .push(MaterialPageRoute(
+                              builder: (context) => SearchLocationPlacessScreen(
+                                extra:
+                                    context.read<CurrentLocationServiceCubit>(),
+                              ),
+                            ))
+                                .then((selectedLocaton) {
+                              print("Selected Location $selectedLocaton");
+                              setState(() {
+                                fromSearch = true;
+                              });
+                              if (selectedLocaton != null) {
+                                locationController.text =
+                                    selectedLocaton.address;
+                                _setLocation(selectedLocaton);
+                              }
+                              mapController?.animateCamera(
+                                  CameraUpdate.newCameraPosition(CameraPosition(
+                                      target: LatLng(
+                                        selectedLocaton!.latitude,
+                                        selectedLocaton.longitude,
+                                      ),
+                                      zoom: 17)));
+                            });
+                          },
+                    suffixIcon: locationController.text.isEmpty
+                        ? GestureDetector(
+                            onTap: locationServiceState == LocationLoading()
+                                ? null
+                                : () {
+                                    _featchCurrentLocation();
+                                    // context
+                                    //     .read<CurrentLocationServiceCubit>()
+                                    //     .locationFetchByDeviceGPS();
+                                  },
+                            child: const Icon(
+                              Icons.gps_fixed,
+                              color: ApplicationColours.blackColor,
+                              size: 20,
+                            ),
+                          )
+                        : IconButton(
+                            onPressed: () {
+                              locationController.clear();
+                              searchBoxState(() {});
+                            },
+                            icon: const Icon(Icons.cancel),
+                          ),
+                  ),
+                );
+              }),
+              Expanded(
+                child: BlocBuilder<AssetMarkerCreatorCubit,
+                    AssetMarkerCreatorState>(
+                  bloc: assetMarkerCreatorCubit,
+                  builder: (context, assetMarkerCreatorState) {
+                    return Stack(
+                      children: [
+                        Stack(
+                          children: [
+                            googleMapLocation.latitude != 0.0
+                                ? GoogleMap(
+                                    onMapCreated: (controller) {
+                                      if (mounted) {
+                                        setState(() {
+                                          mapController = controller;
+                                        });
+                                      }
+                                    },
+                                    onCameraMove:
+                                        (CameraPosition cameraPosition) {
+                                      // print(cameraPosition.target.latitude);
+
+                                      if (mounted) {
+                                        setState(() {
+                                          cameraLat = cameraPosition
+                                              .target.latitude
+                                              .toString();
+                                          cameralng = cameraPosition
+                                              .target.longitude
+                                              .toString();
+                                        });
+                                      }
+                                    },
+                                    onCameraIdle: () {
+                                      if (cameraLat != null ||
+                                          cameralng != null) {
+                                        _updateLocationTap(LatLng(
+                                            double.parse(cameraLat),
+                                            double.parse(cameralng)));
+                                      }
+                                    },
+
+                                    // onTap: (LatLng tappedLocation) {
+                                    //   // Add this line
+                                    //   print("tappedLocation");
+                                    //   print(tappedLocation);
+                                    //   widget.onMapTap?.call(tappedLocation); // Add this line
+                                    // },
+                                    // circles: widget.circles,
+                                    scrollGesturesEnabled: true,
+                                    mapType: MapType.normal,
+                                    zoomControlsEnabled: false,
+                                    initialCameraPosition: CameraPosition(
+                                      target: LatLng(
+                                        googleMapLocation.latitude,
+                                        googleMapLocation.longitude,
+                                      ),
+                                      zoom: 12, //zoom
+                                    ),
+                                  )
+                                : ThemeSpinner(),
+                            Center(
+                              child: InfoPopupWidget(
+                                arrowTheme: const InfoPopupArrowTheme(
+                                    arrowDirection: ArrowDirection.down),
+                                enableHighlight: false,
+                                contentTitle:
+                                    'Place the pin accurately on the map',
+                                child: SvgPicture.asset(
+                                  SVGAssetsImages.blackPin,
+                                  height: 40,
+                                  width: 45,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        /* GoogleMapWidget(
+                          location: googleMapLocation,
+                          zoom: 16,
+                          markers: assetMarkerCreatorState.markers,
+                          staticZoom: true,
+                          setInitialMarker: false,
+                          controllerValue: mapController,
+                          onCameraMove: (CameraPosition cameraPosition) {
+                            // print(cameraPosition.target.latitude);
+                            // print(cameraPosition.target.longitude);
+                            setState(() {
+                              cameraLat =
+                                  cameraPosition.target.latitude.toString();
+                              cameralng =
+                                  cameraPosition.target.longitude.toString();
+                            });
+                          },
+                          onCameraIdle: () {
+                            _updateLocationTap(LatLng(double.parse(cameraLat),
+                                double.parse(cameralng)));
+                          },
+                          onMarkerDragEnd: (LatLng newPosition) {
+                            print('ENDDDDDDD');
+                            // Handle marker drag end event here
+                            print(
+                                'Marker dragged to: ${newPosition.latitude}, ${newPosition.longitude}');
+
+                            // Update the location variable
+                            // _shouldUpdateAddress = false;
+                          },
+                          // onMapTap: (LatLng tappedLocation) {
+                          //   // Handle tapped location here
+
+                          //   _updateLocationTap(tappedLocation);
+                          // },
+                        ), */
+
+                        BlocBuilder<AddDeleteAddressCubit,
+                            AddDeleteAddressState>(
+                          builder: (context, updateAddressState) {
+                            String selectedType =
+                                updateAddressState.selectedType;
+                            return Align(
+                              alignment: Alignment.bottomCenter,
+                              child: SingleChildScrollView(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    GestureDetector(
+                                      onTap: locationServiceState ==
+                                              LocationLoading()
+                                          ? null
+                                          : () async {
+                                              final location =
+                                                  await LocationServiceRepository()
+                                                      .fetchAddressByGPSPosition();
+                                              mapController?.animateCamera(
+                                                  CameraUpdate
+                                                      .newCameraPosition(
+                                                          CameraPosition(
+                                                              target: LatLng(
+                                                                location
+                                                                    .latitude,
+                                                                location
+                                                                    .longitude,
+                                                              ),
+                                                              zoom: 17)));
+                                              _featchCurrentLocation();
+
+                                              // context
+                                              //     .read<CurrentLocationServiceCubit>()
+                                              //     .locationFetchByDeviceGPS();
+                                            },
+                                      child: Card(
+                                        color: Colors.white,
+                                        elevation: 2,
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 5, vertical: 3),
+                                          child: RichText(
+                                            text: const TextSpan(
+                                              children: [
+                                                TextSpan(
+                                                  text: "LOCATE ME",
+                                                  style: TextStyle(
+                                                      fontFamily:
+                                                          'ProximaNova', //<-- fontFamily
+                                                      fontSize: 18.0,
+                                                      color: Colors.black,
+                                                      fontWeight:
+                                                          FontWeight.w600),
+                                                ),
+                                                WidgetSpan(
+                                                  child: Icon(Icons.gps_fixed,
+                                                      size: 20),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    Card(
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(
+                                            left: 10, bottom: 10, right: 10),
+                                        child: Form(
+                                          key: formkey,
+                                          child: Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.end,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              isLoad ||
+                                                      locationServiceState ==
+                                                          LocationLoading()
+                                                  ? const LinearProgressIndicator(
+                                                      backgroundColor:
+                                                          Colors.black,
+                                                      color: Colors.orange,
+                                                      minHeight: 2,
+                                                    )
+                                                  : const SizedBox.shrink(),
+                                              10.ph,
+                                              Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
+                                                children: [
+                                                  const CommonProximaNovaTextWidget(
+                                                    text:
+                                                        "SET YOUR DELIVERY LOCATION",
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                  updateAddressState
+                                                              .isAddressVisible ==
+                                                          false
+                                                      ? const SizedBox.shrink()
+                                                      : InkWell(
+                                                          onTap: () {
+                                                            context
+                                                                .read<
+                                                                    AddDeleteAddressCubit>()
+                                                                .setSelectedType(
+                                                                    'Home');
+                                                            context
+                                                                .read<
+                                                                    AddDeleteAddressCubit>()
+                                                                .setAddressSet(
+                                                                    false);
+                                                            houseNumberController
+                                                                .clear();
+                                                            landMarkController
+                                                                .clear();
+                                                          },
+                                                          child: const Icon(
+                                                              Icons.close,
+                                                              color:
+                                                                  Colors.red),
+                                                          //     CommonProximaNovaTextWidget(
+                                                          //   text: "HIDE",
+                                                          //   color: ApplicationColours
+                                                          //       .themeorangeColor,
+                                                          //   fontSize: 15,
+                                                          //   fontWeight:
+                                                          //       FontWeight.bold,
+                                                          // ),
+                                                        ),
+                                                ],
+                                              ),
+                                              CommonProximaNovaTextWidget(
+                                                text: locationController.text,
+                                                color: ApplicationColours
+                                                    .blackColor,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                              5.ph,
+                                              Visibility(
+                                                visible: updateAddressState
+                                                    .isAddressVisible,
+                                                child: Column(
+                                                  children: [
+                                                    ThemeTextFormField(
+                                                      controller:
+                                                          houseNumberController,
+                                                      hint: 'House No*',
+                                                      hintStyle:
+                                                          const TextStyle(
+                                                              fontFamily:
+                                                                  'ProximaNova',
+                                                              fontSize: 14,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w500),
+                                                      inputFormatters: [
+                                                        FilteringTextInputFormatter
+                                                            .allow(
+                                                          RegExp(
+                                                              r'[a-zA-Z0-9/.\-, ]'),
+                                                        ),
+                                                      ],
+                                                      keyboardType:
+                                                          TextInputType.name,
+                                                      textInputAction:
+                                                          TextInputAction.next,
+                                                      autofillHints: const [
+                                                        AutofillHints.name
+                                                      ],
+                                                      style: const TextStyle(
+                                                          fontSize: 14,
+                                                          fontFamily:
+                                                              'ProximaNova',
+                                                          color:
+                                                              ApplicationColours
+                                                                  .blackColor),
+                                                      validator: (text) =>
+                                                          TextFieldValidator
+                                                              .standardValidator(
+                                                                  text),
+                                                    ),
+                                                    5.ph,
+                                                    ThemeTextFormField(
+                                                      controller:
+                                                          landMarkController,
+                                                      hint: 'Landmark*',
+                                                      hintStyle:
+                                                          const TextStyle(
+                                                              fontFamily:
+                                                                  'ProximaNova',
+                                                              fontSize: 14,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w500),
+                                                      inputFormatters: [
+                                                        FilteringTextInputFormatter
+                                                            .allow(
+                                                          RegExp(
+                                                              '[a-z,A-Z,/,.,-,0-9,@,*, ]'),
+                                                        ),
+                                                      ],
+                                                      keyboardType:
+                                                          TextInputType.name,
+                                                      textInputAction:
+                                                          TextInputAction.next,
+                                                      autofillHints: const [
+                                                        AutofillHints.name
+                                                      ],
+                                                      style: const TextStyle(
+                                                          fontSize: 14,
+                                                          fontFamily:
+                                                              'ProximaNova',
+                                                          color:
+                                                              ApplicationColours
+                                                                  .blackColor),
+                                                      validator: (text) =>
+                                                          TextFieldValidator
+                                                              .standardValidator(
+                                                                  text),
+                                                    ),
+                                                    5.ph,
+                                                    ThemeTextFormField(
+                                                      controller:
+                                                          howToReachController,
+                                                      hint:
+                                                          'How to reach(Optional)',
+                                                      hintStyle:
+                                                          const TextStyle(
+                                                              fontFamily:
+                                                                  'ProximaNova',
+                                                              fontSize: 14,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w500),
+                                                    ),
+                                                    5.ph,
+                                                    ThemeTextFormField(
+                                                      textInputAction:
+                                                          TextInputAction.next,
+                                                      controller:
+                                                          personNameController,
+                                                      hint: 'Person Name',
+                                                      hintStyle:
+                                                          const TextStyle(
+                                                              fontFamily:
+                                                                  'ProximaNova',
+                                                              fontSize: 14,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w500),
+                                                    ),
+                                                    5.ph,
+                                                    ThemeTextFormField(
+                                                      controller:
+                                                          personNumberController,
+                                                      keyboardType:
+                                                          TextInputType.number,
+                                                      hint:
+                                                          'Person Mobile Number',
+                                                      hintStyle:
+                                                          const TextStyle(
+                                                              fontFamily:
+                                                                  'ProximaNova',
+                                                              fontSize: 14,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w500),
+                                                      inputFormatters: [
+                                                        LengthLimitingTextInputFormatter(
+                                                            10),
+                                                        FilteringTextInputFormatter
+                                                            .allow(
+                                                          RegExp(r'[0-9]'),
+                                                        ),
+                                                        FilteringTextInputFormatter
+                                                            .deny(
+                                                          RegExp(
+                                                              r'^0+'), //users can't type 0 at 1st position
+                                                        ),
+                                                        FilteringTextInputFormatter
+                                                            .digitsOnly,
+                                                      ],
+                                                    ),
+                                                    5.ph,
+                                                    Row(
+                                                      children: [
+                                                        Expanded(
+                                                          child:
+                                                              AddressTypeButtons(
+                                                            image:
+                                                                'assets/images/home.png',
+                                                            type: 'Home',
+                                                            isSelected:
+                                                                selectedType ==
+                                                                    'Home',
+                                                            onTapType: () {
+                                                              context
+                                                                  .read<
+                                                                      AddDeleteAddressCubit>()
+                                                                  .setSelectedType(
+                                                                      'Home');
+                                                            },
+                                                          ),
+                                                        ),
+                                                        5.pw,
+                                                        Expanded(
+                                                          child:
+                                                              AddressTypeButtons(
+                                                            image:
+                                                                'assets/images/workplace.png',
+                                                            type: 'Work',
+                                                            isSelected:
+                                                                selectedType ==
+                                                                    'Work',
+                                                            onTapType: () {
+                                                              context
+                                                                  .read<
+                                                                      AddDeleteAddressCubit>()
+                                                                  .setSelectedType(
+                                                                      'Work');
+                                                            },
+                                                          ),
+                                                        ),
+                                                        5.pw,
+                                                        Expanded(
+                                                          child:
+                                                              AddressTypeButtons(
+                                                            image:
+                                                                'assets/images/otheraddress.png',
+                                                            type: 'Other',
+                                                            isSelected:
+                                                                selectedType ==
+                                                                    'Other',
+                                                            onTapType: () {
+                                                              context
+                                                                  .read<
+                                                                      AddDeleteAddressCubit>()
+                                                                  .setSelectedType(
+                                                                      'Other');
+                                                            },
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              selectedType == 'Other'
+                                                  ? 5.ph
+                                                  : 0.ph,
+                                              selectedType == 'Other'
+                                                  ? ThemeTextFormField(
+                                                      controller:
+                                                          otherController,
+                                                      hint: 'Other',
+                                                      hintStyle:
+                                                          const TextStyle(
+                                                              fontFamily:
+                                                                  'ProximaNova',
+                                                              fontSize: 14,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w500),
+                                                    )
+                                                  : const SizedBox.shrink(),
+                                              5.ph,
+                                              BlocBuilder<GetCartTestCubit,
+                                                      GetCartTestState>(
+                                                  builder:
+                                                      (context, cartState) {
+                                                return BlocListener<
+                                                    AddDeleteAddressCubit,
+                                                    AddDeleteAddressState>(
+                                                  listener:
+                                                      (context, suceesState) {
+                                                    if (suceesState
+                                                            .addAddressSuccess ==
+                                                        true) {
+                                                      context
+                                                          .read<
+                                                              AddDeleteAddressCubit>()
+                                                          .setAddressSet(false);
+                                                      context
+                                                          .read<
+                                                              AddDeleteAddressCubit>()
+                                                          .setSelectedType(
+                                                              'Home');
+                                                      print(
+                                                          "FromCart ${widget.fromCart}");
+                                                      if (widget.fromCart ==
+                                                          'yes') {
+                                                        dynamic loadingCardData;
+                                                        if (suceesState
+                                                            .addreseslist
+                                                            .isNotEmpty) {
+                                                          setState(() {
+                                                            print(
+                                                                'last ${suceesState.addreseslist.last.id}');
+                                                            CartTempHoldValues
+                                                                    .appliedCustomerAddressId =
+                                                                suceesState
+                                                                    .addreseslist
+                                                                    .last
+                                                                    .id;
+                                                          });
+                                                        } else {
+                                                          setState(() {
+                                                            CartTempHoldValues
+                                                                .appliedCustomerAddressId = '';
+                                                          });
+                                                        }
+                                                        if (cartState
+                                                            is GetCartTestLoadedState) {
+                                                          print(
+                                                              "delivery distanceee ${cartState.getCartTestData.data?.deliveryDistance}");
+                                                          loadingCardData =
+                                                              cartState
+                                                                  .getCartTestData;
+                                                        }
+                                                        context
+                                                            .read<
+                                                                GetCartTestCubit>()
+                                                            .fetchCartTestData(
+                                                                getcartloadingData:
+                                                                    loadingCardData,
+                                                                addressChanged:
+                                                                    true,
+                                                                dataLoading:
+                                                                    true,
+                                                                donation:
+                                                                    CartTempHoldValues
+                                                                        .appliedDonationAmount);
+                                                      }
+                                                      Navigator.pop(context);
+                                                    }
+                                                  },
+                                                  child: ThemeElevatedButton(
+                                                    key: const Key(
+                                                        "saveaddress"),
+                                                    buttonName: "CONTINUE",
+                                                    backgroundColor:
+                                                        ApplicationColours
+                                                            .mainColor,
+                                                    textFontSize: 16,
+                                                    showLoadingSpinner:
+                                                        updateAddressState
+                                                            .addAddressLoading,
+                                                    onPressed: () {
+                                                      context
+                                                          .read<
+                                                              AddDeleteAddressCubit>()
+                                                          .setAddressSet(true);
+                                                      if (houseNumberController
+                                                              .text.isEmpty &&
+                                                          landMarkController
+                                                              .text.isEmpty) {
+                                                        if (formkey
+                                                            .currentState!
+                                                            .validate()) {
+                                                          //   ThemeToast.errorToast(
+                                                          //       'Please add house number or landmark');
+                                                        }
+                                                      } else {
+                                                        context.read<AddDeleteAddressCubit>().addNewAddress(
+                                                            selectedType,
+                                                            locationController
+                                                                .text,
+                                                            houseNumberController
+                                                                .text,
+                                                            landMarkController
+                                                                .text,
+                                                            howToReachController
+                                                                .text,
+                                                            personNumberController
+                                                                .text,
+                                                            personNameController
+                                                                .text,
+                                                            otherController
+                                                                .text,
+                                                            googleMapLocation
+                                                                .latitude,
+                                                            googleMapLocation
+                                                                .longitude,
+                                                            widget.id);
+                                                      }
+                                                    },
+                                                  ),
+                                                );
+                                              })
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
